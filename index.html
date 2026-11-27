@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sample Repeater</title>
+<style>
+:root{
+  --bg:#f4f3ef; --panel:#ffffff; --ink:#1d1d1f; --muted:#6b6b70; --line:#dedcd5;
+  --accent:#e2552d; --accent-ink:#fff; --wave:#2c3e50; --region:rgba(226,85,45,.16); --grid:rgba(226,85,45,.45);
+  --out:#1f7a6b;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#121214; --panel:#1c1c20; --ink:#ececf0; --muted:#9a9aa3; --line:#2e2e35;
+    --accent:#ff6a3d; --accent-ink:#111; --wave:#c9d3dd; --region:rgba(255,106,61,.18); --grid:rgba(255,106,61,.5);
+    --out:#4fd1b5;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px 16px 120px}
+h1{font-size:22px;margin:4px 0 2px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 14px;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;
+  padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.chip{padding:7px 11px;font-size:13px;border-radius:999px}
+input[type=file]{display:none}
+canvas{width:100%;display:block;border-radius:10px;background:color-mix(in srgb,var(--bg) 60%,var(--panel));touch-action:none}
+#srcWave{height:150px}
+#outWave{height:110px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted)}
+.drop.over{border-color:var(--accent);color:var(--ink)}
+.meta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px 20px}
+.group h3{font-size:14px;margin:0 0 8px}
+.ctl{margin-bottom:10px}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px;gap:8px}
+.ctl label span.v{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctl input[type=range]{width:100%;accent-color:var(--accent);height:26px}
+.ctl select,.ctl input[type=text],.ctl input[type=number]{width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.ctl.check label{justify-content:flex-start;align-items:center;gap:8px;font-size:14px}
+.ctl.hidden{display:none}
+.hint{font-size:12px;color:var(--muted);margin-top:2px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar .inner{max-width:980px;margin:0 auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar .meta{margin-left:auto}
+.regionInputs{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.regionInputs label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.regionInputs input{width:90px;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+</style>
+</head>
+<body>
+<main>
+  <h1>Sample Repeater</h1>
+  <p class="sub">Load a sound, pick a region, and turn it into rolls, stutters and glitch patterns. Everything runs in your browser and nothing is uploaded.</p>
+
+  <section class="card">
+    <h2>1 · Sample</h2>
+    <div class="drop" id="drop">
+      <div class="row" style="justify-content:center">
+        <label class="btn primary" for="file" style="background:var(--accent);color:var(--accent-ink);border-color:var(--accent)">Choose audio file</label>
+        <button id="demoBtn">Use demo sound</button>
+      </div>
+      <div class="hint" style="margin-top:8px">WAV, MP3, OGG, M4A… or drop a file here</div>
+      <input type="file" id="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.aac">
+    </div>
+    <div id="srcBox" style="display:none;margin-top:12px">
+      <canvas id="srcWave"></canvas>
+      <div class="regionInputs">
+        <label>Region start (ms) <input type="number" id="rStart" min="0" step="1"></label>
+        <label>end (ms) <input type="number" id="rEnd" min="0" step="1"></label>
+        <button class="chip" id="rAll">Whole sample</button>
+        <button class="chip" id="playSrc">▶ Region</button>
+      </div>
+      <div class="meta" id="srcMeta" style="margin-top:6px"></div>
+      <div class="hint">Drag on the waveform to pick the region. The lines show how it's split into sections.</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2 · Presets</h2>
+    <div class="row" id="presets"></div>
+  </section>
+
+  <section class="card">
+    <h2>3 · Result</h2>
+    <canvas id="outWave"></canvas>
+    <div class="meta" id="outMeta" style="margin-top:6px">Load a sample to start.</div>
+  </section>
+  <section class="card">
+    <h2>4 · Settings</h2>
+    <div class="grid" id="controls"></div>
+  </section>
+
+</main>
+
+<div class="bar"><div class="inner">
+  <button class="primary" id="playBtn" disabled>▶ Play</button>
+  <button id="stopBtn" disabled>■ Stop</button>
+  <button id="randBtn" disabled>🎲 Randomize</button>
+  <button id="dlBtn" disabled>⬇ Download WAV</button>
+  <button id="shareBtn" disabled style="display:none">Share</button>
+  <label class="meta" style="display:flex;align-items:center;gap:6px;margin-left:0"><input type="checkbox" id="loopChk"> Loop</label>
+</div></div>
+
+<script>
+"use strict";
+// ---------- control schema ----------
+const DIVS = [["1/4",4],["1/8",8],["1/8 triplet",12],["1/16",16],["1/16 triplet",24],["1/32",32],["1/32 triplet",48],["1/64",64]];
+const C = [
+  {g:"Timing", id:"repeats", label:"Repeats", type:"range", min:1, max:128, step:1, def:8, fmt:v=>v+"×"},
+  {g:"Timing", id:"timing", label:"Timing mode", type:"select", def:"bpm", opts:[["bpm","Tempo grid (BPM)"],["ms","Fixed interval (ms)"],["fit","Fit in total length"]]},
+  {g:"Timing", id:"bpm", label:"Tempo", type:"range", min:40, max:300, step:1, def:120, fmt:v=>v+" BPM", show:p=>p.timing==="bpm"},
+  {g:"Timing", id:"division", label:"Note value", type:"select", def:"16", opts:DIVS.map(d=>[String(d[1]),d[0]]), show:p=>p.timing==="bpm"},
+  {g:"Timing", id:"intervalMs", label:"Interval", type:"range", min:5, max:1000, step:1, def:120, fmt:v=>v+" ms", show:p=>p.timing==="ms"},
+  {g:"Timing", id:"totalMs", label:"Total length", type:"range", min:100, max:10000, step:10, def:1000, fmt:v=>v+" ms", show:p=>p.timing==="fit"},
+  {g:"Timing", id:"accel", label:"Speed up / slow down", type:"range", min:-3, max:3, step:0.05, def:0, fmt:v=>v==0?"steady":(v>0?"faster ×"+Math.pow(2,v).toFixed(2):"slower ×"+Math.pow(2,-v).toFixed(2)), hint:"Bends the spacing across the roll (a snare-roll build-up, for example)"},
+  {g:"Timing", id:"swing", label:"Swing", type:"range", min:0, max:75, step:1, def:0, fmt:v=>v+"%"},
+  {g:"Timing", id:"gate", label:"Slice length", type:"range", min:5, max:400, step:1, def:95, fmt:v=>v+"% of interval", hint:"Above 100% the slices overlap"},
+
+  {g:"Slicing", id:"sections", label:"Sections in region", type:"range", min:1, max:32, step:1, def:4, fmt:v=>v},
+  {g:"Slicing", id:"order", label:"Which section plays", type:"select", def:"same", opts:[
+    ["same","Same section every time"],["seq","Sequential 1→N"],["back","Backward N→1"],["pingpong","Ping-pong"],
+    ["random","Random"],["walk","Walk / scrub (shift each repeat)"],["pattern","Custom pattern"]]},
+  {g:"Slicing", id:"section", label:"Section", type:"range", min:1, max:32, step:1, def:1, fmt:v=>"#"+v, show:p=>p.order==="same"},
+  {g:"Slicing", id:"pattern", label:"Pattern", type:"text", def:"1 1 2 1 3 - 4 2", show:p=>p.order==="pattern", hint:"Section numbers separated by spaces. Use - for a rest"},
+  {g:"Slicing", id:"walkMs", label:"Shift per repeat", type:"range", min:-500, max:500, step:1, def:30, fmt:v=>v+" ms", show:p=>p.order==="walk"},
+  {g:"Slicing", id:"offsetMs", label:"Start offset", type:"range", min:0, max:2000, step:1, def:0, fmt:v=>v+" ms"},
+  {g:"Slicing", id:"jitterMs", label:"Random start jitter", type:"range", min:0, max:500, step:1, def:0, fmt:v=>"±"+v+" ms"},
+  {g:"Slicing", id:"dropChance", label:"Random rests", type:"range", min:0, max:90, step:1, def:0, fmt:v=>v+"%"},
+  {g:"Slicing", id:"wrap", label:"Keep reading inside region", type:"check", def:true},
+
+  {g:"Pitch & direction", id:"pitch", label:"Pitch", type:"range", min:-24, max:24, step:0.1, def:0, fmt:v=>(v>0?"+":"")+v+" st"},
+  {g:"Pitch & direction", id:"pitchStep", label:"Pitch change per repeat", type:"range", min:-3, max:3, step:0.05, def:0, fmt:v=>(v>0?"+":"")+v+" st", hint:"Positive values give a rising roll"},
+  {g:"Pitch & direction", id:"pitchRand", label:"Random pitch", type:"range", min:0, max:12, step:0.1, def:0, fmt:v=>"±"+v+" st"},
+  {g:"Pitch & direction", id:"revEvery", label:"Reverse every Nth", type:"range", min:0, max:16, step:1, def:0, fmt:v=>v==0?"off":"every "+v},
+  {g:"Pitch & direction", id:"revChance", label:"Random reverse", type:"range", min:0, max:100, step:1, def:0, fmt:v=>v+"%"},
+
+  {g:"Volume & space", id:"startDb", label:"Volume at start", type:"range", min:-40, max:6, step:0.5, def:0, fmt:v=>v+" dB"},
+  {g:"Volume & space", id:"endDb", label:"Volume at end", type:"range", min:-40, max:6, step:0.5, def:0, fmt:v=>v+" dB", hint:"Lower = fade out, higher = swell"},
+  {g:"Volume & space", id:"accentEvery", label:"Accent every Nth", type:"range", min:0, max:16, step:1, def:0, fmt:v=>v==0?"off":"every "+v},
+  {g:"Volume & space", id:"attackMs", label:"Fade in per slice", type:"range", min:0, max:100, step:0.5, def:2, fmt:v=>v+" ms"},
+  {g:"Volume & space", id:"releaseMs", label:"Fade out per slice", type:"range", min:0, max:300, step:0.5, def:8, fmt:v=>v+" ms", hint:"Short fades stop clicks between slices"},
+  {g:"Volume & space", id:"panMode", label:"Stereo", type:"select", def:"center", opts:[["center","Centre"],["alt","Alternate L/R"],["sweep","Sweep L→R"],["random","Random"]]},
+  {g:"Volume & space", id:"panWidth", label:"Stereo width", type:"range", min:0, max:100, step:1, def:60, fmt:v=>v+"%", show:p=>p.panMode!=="center"},
+
+  {g:"Output", id:"after", label:"After the roll", type:"select", def:"none", opts:[["none","Stop"],["region","Play the region once"],["rest","Play from the region to the end of the sample"]]},
+  {g:"Output", id:"loops", label:"Repeat whole pattern", type:"range", min:1, max:16, step:1, def:1, fmt:v=>v+"×"},
+  {g:"Output", id:"normalize", label:"Normalize loudness", type:"check", def:true},
+  {g:"Output", id:"bits", label:"WAV format", type:"select", def:"16", opts:[["16","16-bit"],["24","24-bit"],["32","32-bit float"]]},
+  {g:"Output", id:"seed", label:"Random seed", type:"range", min:1, max:9999, step:1, def:1, fmt:v=>v, hint:"Same seed gives the same random result"},
+];
+
+const PRESETS = {
+  "4× stutter":   {repeats:4, timing:"bpm", bpm:120, division:"16", order:"same", sections:1, gate:95, accel:0, pitchStep:0, endDb:0},
+  "12× roll":     {repeats:12, timing:"bpm", bpm:120, division:"32", order:"same", sections:1, gate:90, accel:0, endDb:0},
+  "Snare build":  {repeats:32, timing:"bpm", bpm:128, division:"16", order:"same", sections:1, gate:80, accel:2, startDb:-18, endDb:0, pitchStep:0.15},
+  "Rising roll":  {repeats:16, timing:"bpm", bpm:120, division:"32", order:"same", gate:90, pitchStep:0.75, startDb:-6, endDb:0},
+  "Slice shuffle":{repeats:16, timing:"bpm", bpm:120, division:"16", order:"random", sections:8, gate:100},
+  "Custom chop":  {repeats:16, timing:"bpm", bpm:110, division:"16", order:"pattern", sections:4, pattern:"1 1 2 1 3 - 4 2", gate:95},
+  "Tape scrub":   {repeats:24, timing:"ms", intervalMs:45, order:"walk", walkMs:25, gate:160, attackMs:6, releaseMs:20},
+  "Glitch":       {repeats:24, timing:"bpm", bpm:140, division:"24", order:"random", sections:16, gate:70, revChance:30, pitchRand:5, dropChance:20, panMode:"random", panWidth:80},
+  "Fade echo":    {repeats:8, timing:"bpm", bpm:100, division:"8", order:"same", sections:1, gate:100, startDb:0, endDb:-30, panMode:"alt", panWidth:70},
+  "Reverse flip": {repeats:8, timing:"bpm", bpm:120, division:"16", order:"seq", sections:4, revEvery:2, gate:100},
+};
+
+// ---------- state ----------
+const P = {};
+C.forEach(c=>P[c.id]=c.def);
+let ctx=null, src=null, srcName="sample", region=[0,0], out=null, player=null, playStart=0, raf=0;
+
+const $ = id=>document.getElementById(id);
+
+// ---------- build controls ----------
+const groups={};
+C.forEach(c=>{
+  if(!groups[c.g]){
+    const d=document.createElement("div"); d.className="group"; d.innerHTML=`<h3>${c.g}</h3>`;
+    $("controls").appendChild(d); groups[c.g]=d;
+  }
+  const w=document.createElement("div"); w.className="ctl"+(c.type==="check"?" check":""); w.id="w_"+c.id;
+  let html="";
+  if(c.type==="range"){
+    html=`<label for="c_${c.id}">${c.label}<span class="v" id="v_${c.id}"></span></label>
+      <input type="range" id="c_${c.id}" min="${c.min}" max="${c.max}" step="${c.step}">`;
+  }else if(c.type==="select"){
+    html=`<label for="c_${c.id}">${c.label}</label><select id="c_${c.id}">${c.opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("")}</select>`;
+  }else if(c.type==="text"){
+    html=`<label for="c_${c.id}">${c.label}</label><input type="text" id="c_${c.id}" autocomplete="off" spellcheck="false">`;
+  }else{
+    html=`<label><input type="checkbox" id="c_${c.id}"> ${c.label}</label>`;
+  }
+  if(c.hint) html+=`<div class="hint">${c.hint}</div>`;
+  w.innerHTML=html; groups[c.g].appendChild(w);
+  const el=$("c_"+c.id);
+  const ev = c.type==="range"||c.type==="text" ? "input" : "change";
+  el.addEventListener(ev,()=>{
+    P[c.id] = c.type==="range" ? parseFloat(el.value) : c.type==="check" ? el.checked : el.value;
+    syncUI(); schedule();
+  });
+});
+
+function syncUI(){
+  C.forEach(c=>{
+    const el=$("c_"+c.id);
+    if(c.type==="check") el.checked=!!P[c.id]; else if(String(el.value)!==String(P[c.id])) el.value=P[c.id];
+    if(c.type==="range") $("v_"+c.id).textContent=c.fmt(P[c.id]);
+    if(c.show) $("w_"+c.id).classList.toggle("hidden",!c.show(P));
+  });
+  $("c_section").max = P.sections;
+  if(P.section>P.sections){P.section=P.sections; $("c_section").value=P.section; $("v_section").textContent="#"+P.section;}
+  drawSrc();
+}
+
+Object.keys(PRESETS).forEach(name=>{
+  const b=document.createElement("button"); b.className="chip"; b.textContent=name;
+  b.onclick=()=>{
+    C.forEach(c=>{ if(c.g!=="Output" && c.id!=="seed") P[c.id]=c.def; });
+    Object.assign(P,PRESETS[name]); syncUI(); schedule(true);
+  };
+  $("presets").appendChild(b);
+});
+
+// ---------- loading ----------
+function ensureCtx(){ if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); if(ctx.state==="suspended") ctx.resume(); return ctx; }
+
+function decode(buf){
+  return new Promise((res,rej)=>{
+    const p=ensureCtx().decodeAudioData(buf,res,rej);
+    if(p&&p.then) p.then(res,rej);
+  });
+}
+
+async function loadFile(f){
+  if(!f) return;
+  srcName=f.name.replace(/\.[^.]+$/,"")||"sample";
+  try{ setSource(await decode(await f.arrayBuffer())); }
+  catch(e){ alert("Couldn't decode this file. Try WAV or MP3.\n\n"+e); }
+}
+
+function setSource(buf){
+  src=buf; region=[0,buf.duration];
+  $("srcBox").style.display="block";
+  ["playBtn","stopBtn","randBtn","dlBtn","shareBtn"].forEach(id=>$(id).disabled=false);
+  $("srcMeta").textContent=`${srcName} · ${buf.duration.toFixed(3)} s · ${buf.sampleRate} Hz · ${buf.numberOfChannels===1?"mono":buf.numberOfChannels+" ch"}`;
+  requestAnimationFrame(()=>{ resizeCanvases(); syncRegionInputs(); schedule(true); });
+}
+
+$("file").addEventListener("change",e=>loadFile(e.target.files[0]));
+const drop=$("drop");
+["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>loadFile(e.dataTransfer.files[0]));
+
+$("demoBtn").onclick=()=>{
+  const c=ensureCtx(), sr=c.sampleRate, n=Math.floor(sr*1.2), b=c.createBuffer(1,n,sr), d=b.getChannelData(0);
+  let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647)*2-1;
+  // kick, snare, hat, chord stab
+  for(let i=0;i<n;i++){
+    const t=i/sr; let v=0;
+    if(t<0.3){ const f=50+120*Math.exp(-t*30); v+=Math.sin(2*Math.PI*f*t*(1-t))*Math.exp(-t*9)*0.9; }
+    const ts=t-0.3; if(ts>=0&&ts<0.3){ v+=(rnd()*0.6+Math.sin(2*Math.PI*190*ts)*0.4)*Math.exp(-ts*18)*0.8; }
+    const th=t-0.6; if(th>=0&&th<0.15){ v+=rnd()*Math.exp(-th*45)*0.35; }
+    const tc=t-0.75; if(tc>=0){ v+=[261.6,329.6,392,493.9].reduce((a,f)=>a+Math.sin(2*Math.PI*f*tc),0)*0.13*Math.exp(-tc*5); }
+    d[i]=Math.tanh(v*1.2);
+  }
+  srcName="demo"; setSource(b);
+};
+
+// ---------- region UI ----------
+function syncRegionInputs(){ $("rStart").value=Math.round(region[0]*1000); $("rEnd").value=Math.round(region[1]*1000); drawSrc(); }
+$("rStart").addEventListener("change",()=>{ if(!src)return; region[0]=Math.min(Math.max(0,$("rStart").value/1000),region[1]-0.001); syncRegionInputs(); schedule(); });
+$("rEnd").addEventListener("change",()=>{ if(!src)return; region[1]=Math.max(Math.min(src.duration,$("rEnd").value/1000),region[0]+0.001); syncRegionInputs(); schedule(); });
+$("rAll").onclick=()=>{ if(!src)return; region=[0,src.duration]; syncRegionInputs(); schedule(); };
+
+const sc=$("srcWave");
+let drag=null;
+function xToTime(e){ const r=sc.getBoundingClientRect(); return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*src.duration; }
+sc.addEventListener("pointerdown",e=>{
+  if(!src) return; sc.setPointerCapture(e.pointerId);
+  const t=xToTime(e), r=sc.getBoundingClientRect(), tol=18/r.width*src.duration;
+  if(Math.abs(t-region[0])<tol) drag={h:0};
+  else if(Math.abs(t-region[1])<tol) drag={h:1};
+  else { drag={h:"new",a:t}; region=[t,t]; }
+});
+sc.addEventListener("pointermove",e=>{
+  if(!drag) return; const t=xToTime(e);
+  if(drag.h==="new") region=[Math.min(drag.a,t),Math.max(drag.a,t)];
+  else { region[drag.h]=t; if(region[0]>region[1]){ region.reverse(); drag.h=1-drag.h; } }
+  syncRegionInputs();
+});
+const endDrag=()=>{ if(!drag) return; drag=null;
+  if(region[1]-region[0]<0.005) region=[0,src.duration];
+  syncRegionInputs(); schedule(); };
+sc.addEventListener("pointerup",endDrag); sc.addEventListener("pointercancel",endDrag);
+
+// ---------- drawing ----------
+function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function resizeCanvases(){
+  [sc,$("outWave")].forEach(c=>{ const d=window.devicePixelRatio||1; c.width=Math.round(c.clientWidth*d); c.height=Math.round(c.clientHeight*d); });
+  drawSrc(); drawOut();
+}
+window.addEventListener("resize",()=>{ clearTimeout(resizeCanvases.t); resizeCanvases.t=setTimeout(resizeCanvases,100); });
+
+function drawWave(cv, chans, color){
+  const g=cv.getContext("2d"), W=cv.width, H=cv.height, n=chans[0].length;
+  g.fillStyle=color; const mid=H/2, per=n/W;
+  for(let x=0;x<W;x++){
+    let mn=0,mx=0; const a=Math.floor(x*per), b=Math.min(n,Math.floor((x+1)*per)+1);
+    for(const ch of chans) for(let i=a;i<b;i++){ const v=ch[i]; if(v<mn)mn=v; if(v>mx)mx=v; }
+    g.fillRect(x, mid-mx*mid*0.95, 1, Math.max(1,(mx-mn)*mid*0.95));
+  }
+}
+function drawSrc(){
+  if(!src||!sc.width) return;
+  const g=sc.getContext("2d"), W=sc.width, H=sc.height, d=src.duration;
+  g.clearRect(0,0,W,H);
+  const x0=region[0]/d*W, x1=region[1]/d*W;
+  g.fillStyle=css("--region"); g.fillRect(x0,0,x1-x0,H);
+  const ch=[]; for(let i=0;i<Math.min(2,src.numberOfChannels);i++) ch.push(src.getChannelData(i));
+  drawWave(sc,ch,css("--wave"));
+  g.strokeStyle=css("--grid"); g.lineWidth=1; g.setLineDash([4,4]);
+  for(let k=1;k<P.sections;k++){ const x=x0+(x1-x0)*k/P.sections; g.beginPath(); g.moveTo(x,0); g.lineTo(x,H); g.stroke(); }
+  g.setLineDash([]);
+  if(P.order==="same" && P.sections>1){
+    const s=(P.section-1)/P.sections, e=P.section/P.sections;
+    g.fillStyle=css("--region"); g.fillRect(x0+(x1-x0)*s,0,(x1-x0)*(e-s),H);
+  }
+  g.fillStyle=css("--accent"); const hw=Math.max(2,(window.devicePixelRatio||1)*2);
+  g.fillRect(x0-hw/2,0,hw,H); g.fillRect(x1-hw/2,0,hw,H);
+  g.font=`${11*(window.devicePixelRatio||1)}px system-ui`; g.fillStyle=css("--muted");
+  for(let k=0;k<P.sections && P.sections<=16;k++) g.fillText(String(k+1), x0+(x1-x0)*k/P.sections+4, 13*(window.devicePixelRatio||1));
+}
+function drawOut(playPos){
+  const cv=$("outWave"); if(!cv.width) return;
+  const g=cv.getContext("2d"); g.clearRect(0,0,cv.width,cv.height);
+  if(!out) return;
+  drawWave(cv,[out.L,out.R],css("--out"));
+  if(playPos!=null){ g.fillStyle=css("--accent"); g.fillRect(playPos*cv.width,0,2,cv.height); }
+}
+
+// ---------- engine ----------
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+
+function render(){
+  const sr=src.sampleRate, nS=src.length;
+  const sL=src.getChannelData(0), sR=src.numberOfChannels>1?src.getChannelData(1):sL;
+  const rs=Math.floor(region[0]*sr), re=Math.max(rs+2,Math.floor(region[1]*sr)), rl=re-rs;
+  const rnd=mulberry32(P.seed*9973);
+  const N=P.repeats|0, K=P.sections|0, secLen=rl/K;
+  let base;
+  if(P.timing==="bpm") base=60/P.bpm*4/parseInt(P.division,10);
+  else if(P.timing==="ms") base=P.intervalMs/1000;
+  else { // fit: sum of bent intervals == total
+    let s=0; for(let i=0;i<N;i++) s+=Math.pow(2,-P.accel*(N>1?i/(N-1):0)); base=P.totalMs/1000/s;
+  }
+  const pat=String(P.pattern).trim().split(/[\s,]+/).filter(Boolean).map(t=>/^\d+$/.test(t)?parseInt(t,10)-1:-1);
+  if(!pat.length) pat.push(0);
+
+  const ev=[]; let t=0;
+  for(let loop=0;loop<P.loops;loop++){
+    for(let i=0;i<N;i++){
+      const frac=N>1?i/(N-1):0;
+      const iv=base*Math.pow(2,-P.accel*frac);
+      const onset=t+(i%2===1?P.swing/100*iv*0.5:0);
+      const r1=rnd(),r2=rnd(),r3=rnd(),r4=rnd(),r5=rnd(),r6=rnd(); // fixed draws per step for stable seeds
+      t+=iv;
+      if(r1<P.dropChance/100) continue;
+      let idx=0, start;
+      switch(P.order){
+        case "same": idx=Math.min(K,P.section)-1; break;
+        case "seq": idx=i%K; break;
+        case "back": idx=K-1-(i%K); break;
+        case "pingpong": { const per=Math.max(1,2*K-2); const m=i%per; idx=K>1?(m<K?m:per-m):0; break; }
+        case "random": idx=Math.floor(r2*K); break;
+        case "pattern": { const v=pat[i%pat.length]; if(v<0) continue; idx=v%K; break; }
+      }
+      if(P.order==="walk") start=rs+P.offsetMs/1000*sr+i*P.walkMs/1000*sr;
+      else start=rs+idx*secLen+P.offsetMs/1000*sr;
+      start+=(r3*2-1)*P.jitterMs/1000*sr;
+      if(P.wrap) start=rs+(((start-rs)%rl)+rl)%rl;
+      const semis=P.pitch+P.pitchStep*i+(r4*2-1)*P.pitchRand;
+      const rev=(P.revEvery>0&&(i+1)%P.revEvery===0)||r5<P.revChance/100;
+      let db=P.startDb+(P.endDb-P.startDb)*frac;
+      if(P.accentEvery>0 && i%P.accentEvery!==0) db-=6;
+      let pan=0; const w=P.panWidth/100;
+      if(P.panMode==="alt") pan=(i%2?1:-1)*w; else if(P.panMode==="sweep") pan=(frac*2-1)*w; else if(P.panMode==="random") pan=(r6*2-1)*w;
+      ev.push({onset, len:iv*P.gate/100, start, rate:Math.pow(2,semis/12), rev, gain:Math.pow(10,db/20), pan});
+    }
+  }
+  const rollEnd=t;
+  let tailLen=0;
+  if(P.after==="region") tailLen=rl/sr; else if(P.after==="rest") tailLen=(nS-rs)/sr;
+  let endT=rollEnd+tailLen; ev.forEach(e=>{ endT=Math.max(endT,e.onset+e.len); });
+  const outN=Math.min(Math.ceil(endT*sr)+1, sr*600);
+  const L=new Float32Array(outN), R=new Float32Array(outN);
+  const read=(ch,pos)=>{
+    if(P.wrap) pos=rs+(((pos-rs)%rl)+rl)%rl;
+    const i=Math.floor(pos); if(i<0||i>=nS-1) return (i===nS-1)?ch[i]:0;
+    const f=pos-i; return ch[i]+(ch[i+1]-ch[i])*f;
+  };
+  const att=P.attackMs/1000*sr, rel=P.releaseMs/1000*sr;
+  for(const e of ev){
+    const o=Math.round(e.onset*sr), n=Math.max(1,Math.round(e.len*sr));
+    let a=Math.min(att,n/2), r=Math.min(rel,n-a);
+    const gl=e.gain*Math.min(1,1-e.pan), gr=e.gain*Math.min(1,1+e.pan);
+    for(let k=0;k<n;k++){
+      const oi=o+k; if(oi>=outN) break;
+      const pos=e.rev ? e.start+(n-1-k)*e.rate : e.start+k*e.rate;
+      let env=1; if(k<a) env=k/a; const fromEnd=n-1-k; if(fromEnd<r) env*=fromEnd/r;
+      L[oi]+=read(sL,pos)*env*gl; R[oi]+=read(sR,pos)*env*gr;
+    }
+  }
+  if(tailLen>0){
+    const o=Math.round(rollEnd*sr), n=Math.round(tailLen*sr), f=Math.min(Math.round(0.003*sr),n>>1);
+    for(let k=0;k<n&&o+k<outN;k++){
+      const si=rs+k; if(si>=nS) break;
+      const env=k<f?k/f:(n-1-k<f?(n-1-k)/f:1);
+      L[o+k]+=sL[si]*env; R[o+k]+=sR[si]*env;
+    }
+  }
+  let peak=0; for(let i=0;i<outN;i++){ const v=Math.max(Math.abs(L[i]),Math.abs(R[i])); if(v>peak)peak=v; }
+  if(P.normalize && peak>0){ const g=0.977/peak; for(let i=0;i<outN;i++){L[i]*=g;R[i]*=g;} peak=0.977; }
+  return {L,R,sr,count:ev.length,peak};
+}
+
+let timer=0;
+function schedule(now){
+  clearTimeout(timer);
+  timer=setTimeout(()=>{
+    if(!src) return;
+    out=render(); drawOut();
+    $("outMeta").textContent=`${out.count} slices · ${(out.L.length/out.sr).toFixed(3)} s · peak ${(20*Math.log10(out.peak||1e-9)).toFixed(1)} dBFS`+(out.peak>1?" (will clip, turn on Normalize)":"");
+    if(player && $("loopChk").checked){ play(); }
+  }, now?0:120);
+}
+
+// ---------- playback ----------
+function stop(){ if(player){ player.onended=null; try{player.stop();}catch(e){} player=null; } cancelAnimationFrame(raf); drawOut(); }
+function play(){
+  if(!out) return; const c=ensureCtx(); stop();
+  const b=c.createBuffer(2,out.L.length,out.sr); b.copyToChannel?b.copyToChannel(out.L,0):b.getChannelData(0).set(out.L);
+  b.copyToChannel?b.copyToChannel(out.R,1):b.getChannelData(1).set(out.R);
+  const s=c.createBufferSource(); s.buffer=b; s.loop=$("loopChk").checked; s.connect(c.destination);
+  s.onended=()=>{ if(player===s){ player=null; cancelAnimationFrame(raf); drawOut(); } };
+  s.start(); player=s; playStart=c.currentTime;
+  const dur=b.duration;
+  const tick=()=>{ if(!player) return; let p=(c.currentTime-playStart)/dur; if(s.loop) p%=1; drawOut(Math.min(1,p)); raf=requestAnimationFrame(tick); };
+  tick();
+}
+$("playBtn").onclick=play; $("stopBtn").onclick=stop;
+$("loopChk").onchange=()=>{ if(player) player.loop=$("loopChk").checked; };
+$("playSrc").onclick=()=>{
+  if(!src) return; const c=ensureCtx(); stop();
+  const s=c.createBufferSource(); s.buffer=src; s.connect(c.destination);
+  s.start(0,region[0],region[1]-region[0]); player=s; s.onended=()=>{ if(player===s) player=null; };
+};
+
+// ---------- randomize ----------
+$("randBtn").onclick=()=>{
+  const pick=a=>a[Math.floor(Math.random()*a.length)], r=(a,b)=>a+Math.random()*(b-a);
+  Object.assign(P,{
+    repeats:pick([4,8,12,16,24,32]), timing:"bpm", division:pick(["8","12","16","24","32"]),
+    sections:pick([1,2,4,8,16]), order:pick(["same","seq","back","pingpong","random","walk","pattern"]),
+    gate:Math.round(r(50,140)), accel:pick([0,0,0,1,-1,2]).valueOf(), swing:pick([0,0,15,30]),
+    pitchStep:pick([0,0,0,0.25,0.5,-0.25,1]), pitchRand:pick([0,0,0,2,5]),
+    revEvery:pick([0,0,0,2,3,4]), revChance:pick([0,0,15,30]), dropChance:pick([0,0,10,25]),
+    jitterMs:pick([0,0,5,20]), walkMs:Math.round(r(-60,60)),
+    startDb:pick([0,0,-12]), endDb:pick([0,0,-6,-24]), panMode:pick(["center","alt","random","sweep"]),
+    pattern:Array.from({length:8},()=>Math.random()<0.15?"-":String(1+Math.floor(Math.random()*4))).join(" "),
+    seed:1+Math.floor(Math.random()*9999),
+  });
+  P.section=1+Math.floor(Math.random()*P.sections);
+  syncUI(); schedule(true);
+};
+
+// ---------- WAV export ----------
+function encodeWav(o,bits){
+  const n=o.L.length, ch=2, bps=bits/8, fmt=bits===32?3:1;
+  const buf=new ArrayBuffer(44+n*ch*bps), v=new DataView(buf);
+  const ws=(p,s)=>{for(let i=0;i<s.length;i++)v.setUint8(p+i,s.charCodeAt(i));};
+  ws(0,"RIFF"); v.setUint32(4,36+n*ch*bps,true); ws(8,"WAVE"); ws(12,"fmt ");
+  v.setUint32(16,16,true); v.setUint16(20,fmt,true); v.setUint16(22,ch,true); v.setUint32(24,o.sr,true);
+  v.setUint32(28,o.sr*ch*bps,true); v.setUint16(32,ch*bps,true); v.setUint16(34,bits,true);
+  ws(36,"data"); v.setUint32(40,n*ch*bps,true);
+  let p=44;
+  for(let i=0;i<n;i++) for(const s of [o.L[i],o.R[i]]){
+    const x=Math.max(-1,Math.min(1,s));
+    if(bits===16){ v.setInt16(p,Math.round(x<0?x*32768:x*32767),true); p+=2; }
+    else if(bits===24){ const q=Math.round(x<0?x*8388608:x*8388607); v.setUint8(p,q&255); v.setUint8(p+1,(q>>8)&255); v.setUint8(p+2,(q>>16)&255); p+=3; }
+    else { v.setFloat32(p,x,true); p+=4; }
+  }
+  return new Blob([buf],{type:"audio/wav"});
+}
+function outFile(){ return new File([encodeWav(out,parseInt(P.bits,10))], `${srcName}_x${P.repeats}.wav`, {type:"audio/wav"}); }
+$("dlBtn").onclick=()=>{
+  if(!out) return; const f=outFile(), a=document.createElement("a");
+  a.href=URL.createObjectURL(f); a.download=f.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+};
+if(navigator.canShare){
+  try{ if(navigator.canShare({files:[new File([new Blob(["x"])],"t.wav",{type:"audio/wav"})]})) $("shareBtn").style.display=""; }catch(e){}
+}
+$("shareBtn").onclick=async()=>{ if(!out) return; try{ await navigator.share({files:[outFile()],title:"Sample"}); }catch(e){} };
+
+syncUI();
+</script>
+</body>
+</html>
